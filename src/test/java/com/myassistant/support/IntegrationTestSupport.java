@@ -31,6 +31,7 @@ import org.testcontainers.utility.DockerImageName;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -265,20 +266,21 @@ public abstract class IntegrationTestSupport {
    *
    * @param token          JWT
    * @param message        질문
-   * @param conversationId 이어갈 대화 ID (null이면 파라미터 생략)
+   * @param conversationId 이어갈 대화 ID (null이면 본문에서 생략)
    * @return 응답 스펙
    */
   protected WebTestClient.ResponseSpec chatRequest(String token, String message, Long conversationId) {
-    return webTestClient.get()
-        .uri(uriBuilder -> {
-          uriBuilder.path("/api/chat/stream").queryParam("message", message);
-          if (conversationId != null) {
-            uriBuilder.queryParam("conversationId", conversationId);
-          }
-          return uriBuilder.build();
-        })
+    // Map.of는 null 값을 허용하지 않으므로 HashMap으로 본문을 만든다
+    Map<String, Object> body = new HashMap<>();
+    body.put("message", message);
+    if (conversationId != null) {
+      body.put("conversationId", conversationId);
+    }
+    return webTestClient.post().uri("/api/chat/stream")
         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+        .contentType(MediaType.APPLICATION_JSON)
         .accept(MediaType.TEXT_EVENT_STREAM)
+        .bodyValue(body)
         .exchange();
   }
 

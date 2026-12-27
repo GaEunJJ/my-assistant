@@ -11,10 +11,12 @@ import com.myassistant.ratelimit.RateLimitExceededException;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -114,6 +116,29 @@ public class GlobalExceptionHandler {
     return Mono.just(ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
         .body(Map.of("message", e.getMessage())));
+  }
+
+  /**
+   * 본문 JSON 형식 오류(400), 지원하지 않는 메서드(405) · Content-Type(415) 등 프레임워크가 정한 4xx 상태를 그대로 반환한다.
+   * - 최종 안전망(500)에 잡혀 클라이언트 실수가 서버 오류로 보이지 않게 한다. 내부 상세 메시지는 노출하지 않는다.
+   *
+   * @param e 상태 코드를 가진 예외 (ServerWebInputException, MethodNotAllowedException 등)
+   * @return 원래 상태 코드와 안내 메시지
+   */
+  @ExceptionHandler(ResponseStatusException.class)
+  public Mono<ResponseEntity<Map<String, String>>> handleResponseStatus(ResponseStatusException e) {
+    HttpStatusCode status = e.getStatusCode();
+    if (status.is5xxServerError()) {
+      return handleUnexpected(e);
+    }
+    String message = switch (status.value()) {
+      case 400 -> "요청 형식이 올바르지 않습니다.";
+      case 404 -> "요청한 주소를 찾을 수 없습니다.";
+      case 405 -> "지원하지 않는 요청 방식입니다.";
+      case 415 -> "지원하지 않는 요청 형식입니다.";
+      default -> "요청을 처리할 수 없습니다.";
+    };
+    return Mono.just(ResponseEntity.status(status).body(Map.of("message", message)));
   }
 
   // 위에서 처리하지 못한 모든 예외에 대한 최종 안전망 — 내부 오류 상세는 로그로만 남기고 클라이언트에는 노출하지 않음

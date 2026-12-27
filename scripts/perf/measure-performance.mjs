@@ -57,8 +57,10 @@ for (let i = 0; i < 300; i++) {
 const chats = [];
 for (const question of QUESTIONS) {
   const start = now();
-  const res = await fetch(`${API}/api/chat/stream?${new URLSearchParams({ message: question })}`, {
-    headers: { ...auth, Accept: "text/event-stream" },
+  const res = await fetch(`${API}/api/chat/stream`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ message: question }),
   });
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
