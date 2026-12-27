@@ -16,9 +16,9 @@
 | 문서 | 내용 |
 |---|---|
 | [🏗 아키텍처](docs/ARCHITECTURE.md) | 인덱싱·질의응답 흐름도, 멈춘 문서 복구, 데이터 모델, 프로젝트 구조, 기술 선택 이유 |
-| [📐 설계 결정 (ADR)](docs/ADR.md) | 기술 선택의 문제·대안·결정 7건 |
+| [📐 설계 결정 (ADR)](docs/ADR.md) | 기술 선택의 문제·대안·결정 8건 |
 | [📡 API 명세](docs/API.md) | 전체 엔드포인트 요청/응답, SSE 이벤트 형식 |
-| [🧪 테스트](docs/TESTING.md) | 테스트 31건 상세 |
+| [🧪 테스트](docs/TESTING.md) | 테스트 44건 상세 |
 | [📊 성능 지표](docs/PERFORMANCE.md) | 응답 시간·업로드·토큰 실측값과 측정 방법 |
 
 ---
@@ -93,6 +93,7 @@
 | 005 | 세션 대신 **JWT** | 서버 확장 시 세션 동기화 불필요, `/api/**` 미인증은 401로 일관 처리 |
 | 006 | 대화 이력 **자체 테이블(R2DBC)** | 대화 목록·출처 저장과 격리 규칙 적용, 최근 10개 메시지로 비용과 맥락 절충 |
 | 007 | **Bucket4j 토큰 버킷**으로 사용자별 요청 제한 | OpenAI 비용 상한 확보, lock-free라 WebFlux에서 블로킹 없음, 한 사용자가 다른 사용자를 느리게 만들지 않음 |
+| 008 | 질문은 **POST 본문**, 소셜 로그인은 **1회용 코드 교환** | 질문 내용과 24시간짜리 JWT가 URL(접속 로그 · 방문 기록)에 남지 않게 함 |
 
 → 각 결정의 문제 정의 · 비교 검토 · 결과는 [ADR 문서](docs/ADR.md) 참고
 
@@ -116,7 +117,7 @@
 ./gradlew test   # Docker Desktop 필요 (Testcontainers)
 ```
 
-- **31개 테스트**: 멀티테넌트 격리 8 · 대화 이력 10 · 멈춘 문서 복구 3 · 요청 횟수 제한 9(통합 3 + 단위 6) · 컨텍스트 로딩 1
+- **44개 테스트**: 멀티테넌트 격리 8 · 대화 이력 10 · 멈춘 문서 복구 3 · 요청 횟수 제한 9 · 민감 정보 노출 방지 13 · 컨텍스트 로딩 1
 - 운영과 같은 `pgvector/pgvector:pg16` 컨테이너에서 HTTP API 전 구간(가입 → 업로드 → 인덱싱 → 채팅)을 검증
 - OpenAI 대신 가짜 임베딩·LLM을 사용해 **API 키·비용 없이** 반복 실행, LLM 프롬프트에 타인 문서가 섞이지 않는지까지 확인
 - 따옴표·연산자가 들어간 아이디로 필터를 조작하는 우회 시도도 검증
@@ -185,11 +186,12 @@ docker compose up -d
 | 메서드 | 경로 | 설명 |
 |---|---|---|
 | POST | `/api/auth/register` · `/api/auth/login` | 회원가입 · 로그인 → `accessToken` 발급 |
-| GET | `/oauth2/authorization/{kakao\|naver\|google}` | 소셜 로그인 → 프런트 콜백으로 JWT 전달 |
+| GET | `/oauth2/authorization/{kakao\|naver\|google}` | 소셜 로그인 → 프런트 콜백으로 **1회용 코드** 전달 |
+| POST | `/api/auth/oauth2/token` | 1회용 코드(30초, 1번만 사용)를 `accessToken`으로 교환 |
 | POST | `/api/documents/upload` | 문서 업로드 (202, 백그라운드 인덱싱) |
 | GET | `/api/documents` | 내 문서 목록 (인덱싱 상태 포함) |
 | DELETE | `/api/documents/{id}` | 문서 삭제 (벡터 포함) |
-| GET | `/api/chat/stream?message=&conversationId=` | SSE 채팅 (`conversation` → `sources` → `token` [→ `error`]) |
+| POST | `/api/chat/stream` (본문 `{message, conversationId}`) | SSE 채팅 (`conversation` → `sources` → `token` [→ `error`]) |
 | GET | `/api/conversations` | 내 대화 목록 |
 | GET | `/api/conversations/{id}/messages` | 대화 메시지 (출처 포함) |
 | DELETE | `/api/conversations/{id}` | 대화 삭제 (메시지 포함) |
@@ -211,4 +213,6 @@ docker compose up -d
 - [ ] 재인덱싱 파이프라인 (임베딩 모델 교체 대응)
 - [x] GitHub Actions CI (push·PR마다 통합 테스트 자동 실행)
 - [x] 사용자별 요청 횟수 제한 (OpenAI 비용 통제)
+- [x] 질문 · 로그인 토큰이 URL에 남지 않게 개선 (채팅 POST 전환, 소셜 로그인 1회용 코드)
+- [ ] JWT를 localStorage 대신 HttpOnly 쿠키에 보관 (XSS로 토큰을 읽을 수 없게, CSRF 대책 함께 적용)
 - [ ] 요청 제한 카운터를 Redis로 이전 (현재는 서버 메모리라 재시작 시 초기화, 서버 여러 대면 각자 셈)

@@ -119,13 +119,14 @@ conversations.id ─(1:N)─ chat_messages.conversation_id   (ON DELETE CASCADE)
 ```
 src/main/java/com/myassistant/
 ├── auth/
-│   ├── AuthController.java       # 회원가입/로그인 API
+│   ├── AuthController.java       # 회원가입/로그인, 소셜 로그인 코드 교환 API
 │   ├── AuthService.java          # 인증 비즈니스 로직, JWT 발급
 │   ├── GlobalExceptionHandler.java # 전역 예외 처리 (400/404/409/413/429/500)
 │   └── dto/                      # LoginRequest, RegisterRequest, AuthResponse
 ├── oauth2/
 │   ├── CustomOAuth2UserService.java # 소셜 사용자 조회/가입
-│   ├── OAuth2SuccessHandler.java # 로그인 성공 시 JWT 발급 후 프런트로 리다이렉트
+│   ├── OAuth2SuccessHandler.java # 로그인 성공 시 1회용 코드 발급 후 프런트로 리다이렉트
+│   ├── OAuth2LoginCodeStore.java # 1회용 로그인 코드 저장소 (30초, 1번만 사용)
 │   ├── OAuthAttributes.java      # 카카오/네이버/구글 응답 정규화
 │   └── CustomOAuth2User.java
 ├── security/
@@ -150,7 +151,7 @@ src/main/java/com/myassistant/
 ├── chat/
 │   ├── ChatController.java       # SSE 스트리밍 API
 │   ├── ChatService.java          # RAG 기반 답변 생성 (대화 맥락 + 출처 + 이력 저장)
-│   └── dto/SourceInfo.java       # 출처 정보 (파일명/페이지/청크)
+│   └── dto/                      # ChatRequest(질문 본문), SourceInfo(출처 정보)
 ├── ratelimit/
 │   ├── RateLimiter.java          # 사용자별 질문·업로드 횟수 제한 (Bucket4j 토큰 버킷)
 │   ├── RateLimitPolicy.java      # 1분·하루 한도 정책
@@ -173,7 +174,9 @@ src/test/java/com/myassistant/
 ├── isolation/TenantIsolationIntegrationTest.java # 문서·검색 멀티테넌트 격리
 ├── conversation/ConversationIntegrationTest.java # 대화 이력 · 멀티턴 · 격리
 ├── document/StaleDocumentRecoveryIntegrationTest.java # 멈춘 문서 복구
-└── ratelimit/                    # RateLimitIntegrationTest(429 응답), RateLimiterTest(가짜 시계 단위 테스트)
+├── ratelimit/                    # RateLimitIntegrationTest(429 응답), RateLimiterTest(가짜 시계 단위 테스트)
+├── security/SensitiveDataExposureIntegrationTest.java # 채팅 POST · 코드 교환
+└── oauth2/OAuth2LoginCodeStoreTest.java # 1회용 코드 발급 · 만료 · 리다이렉트 URL
 
 scripts/perf/
 ├── measure-performance.mjs       # 업로드·인덱싱 시간, 첫 토큰·완료 시간 측정 (Node)

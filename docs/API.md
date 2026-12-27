@@ -29,7 +29,22 @@ Response: 200 OK
 ```
 GET /oauth2/authorization/{kakao|naver|google}    # 브라우저로 이동
 
-→ 로그인 성공 시 302 {OAUTH2_REDIRECT_URI}?token={JWT}
+→ 로그인 성공 시 302 {OAUTH2_REDIRECT_URI}?code={1회용 코드}
+# JWT를 URL에 직접 싣지 않는다 (방문 기록 · 접속 로그 · 화면 공유 노출 방지)
+# 코드는 30초 동안 1번만 사용 가능 (app.oauth2.login-code-ttl)
+```
+
+## 소셜 로그인 코드 교환
+```
+POST /api/auth/oauth2/token
+Content-Type: application/json
+{"code": "q3Zk...(43자)"}
+
+Response: 200 OK
+{"accessToken": "eyJhbGciOiJIUzI1NiJ9..."}
+
+Response: 400 Bad Request   # 코드가 없거나, 이미 사용했거나, 만료됨
+{"message": "소셜 로그인 정보가 만료되었습니다. 다시 로그인해주세요."}
 ```
 
 ## 문서 업로드
@@ -71,8 +86,11 @@ Response: 409 Conflict       # 인덱싱 진행 중 (완료/실패 후 삭제 �
 
 ## AI 채팅 (SSE 스트리밍)
 ```
-GET /api/chat/stream?message={질문}&conversationId={대화 ID, 생략 시 새 대화}
+POST /api/chat/stream
+Content-Type: application/json
 Accept: text/event-stream
+{"message": "휴가 규정 알려줘", "conversationId": 7}   # conversationId 생략 시 새 대화
+# 질문은 URL이 아닌 본문으로 보낸다 (접속 로그 · 브라우저 기록에 질문 내용이 남지 않게)
 
 Response: 200 OK
 # 1) 답변이 저장되는 대화 정보 (새 대화면 서버가 생성한 ID)
@@ -95,7 +113,8 @@ data: 하세요...
 event: error
 data: 답변을 생성하는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.
 
-Response: 400 Bad Request    # 빈 질문 또는 2000자 초과
+Response: 400 Bad Request    # 빈 질문, 2000자 초과, 본문 JSON 형식 오류
+Response: 405 Method Not Allowed  # GET(쿼리스트링) 요청 — POST만 지원
 Response: 404 Not Found      # 대화가 없거나 다른 사용자의 대화
 Response: 429 Too Many Requests  # 질문 횟수 한도(1분 10회 · 하루 100회) 초과, Retry-After 헤더(초) 포함
 # {"message": "질문 횟수 한도(1분 10회, 하루 100회)를 넘었습니다. 6초 후 다시 시도해주세요."}
