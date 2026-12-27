@@ -121,7 +121,7 @@ src/main/java/com/myassistant/
 ├── auth/
 │   ├── AuthController.java       # 회원가입/로그인 API
 │   ├── AuthService.java          # 인증 비즈니스 로직, JWT 발급
-│   ├── GlobalExceptionHandler.java # 전역 예외 처리 (400/404/409/413/500)
+│   ├── GlobalExceptionHandler.java # 전역 예외 처리 (400/404/409/413/429/500)
 │   └── dto/                      # LoginRequest, RegisterRequest, AuthResponse
 ├── oauth2/
 │   ├── CustomOAuth2UserService.java # 소셜 사용자 조회/가입
@@ -151,6 +151,10 @@ src/main/java/com/myassistant/
 │   ├── ChatController.java       # SSE 스트리밍 API
 │   ├── ChatService.java          # RAG 기반 답변 생성 (대화 맥락 + 출처 + 이력 저장)
 │   └── dto/SourceInfo.java       # 출처 정보 (파일명/페이지/청크)
+├── ratelimit/
+│   ├── RateLimiter.java          # 사용자별 질문·업로드 횟수 제한 (Bucket4j 토큰 버킷)
+│   ├── RateLimitPolicy.java      # 1분·하루 한도 정책
+│   └── RateLimitExceededException.java # 한도 초과(429)
 ├── conversation/
 │   ├── ConversationController.java # 대화 목록/메시지/삭제 API
 │   ├── ConversationService.java  # 대화 생성·조회·삭제, 메시지 저장
@@ -168,7 +172,8 @@ src/test/java/com/myassistant/
 ├── support/                      # IntegrationTestSupport, FakeEmbeddingModel, RecordingChatModel
 ├── isolation/TenantIsolationIntegrationTest.java # 문서·검색 멀티테넌트 격리
 ├── conversation/ConversationIntegrationTest.java # 대화 이력 · 멀티턴 · 격리
-└── document/StaleDocumentRecoveryIntegrationTest.java # 멈춘 문서 복구
+├── document/StaleDocumentRecoveryIntegrationTest.java # 멈춘 문서 복구
+└── ratelimit/                    # RateLimitIntegrationTest(429 응답), RateLimiterTest(가짜 시계 단위 테스트)
 
 scripts/perf/
 ├── measure-performance.mjs       # 업로드·인덱싱 시간, 첫 토큰·완료 시간 측정 (Node)

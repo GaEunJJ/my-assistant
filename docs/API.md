@@ -45,6 +45,7 @@ Response: 202 Accepted
 
 Response: 400 Bad Request         # 빈 파일, 또는 PDF/DOCX/TXT 이외 형식
 Response: 413 Payload Too Large   # 50MB 초과 (app.upload.max-file-size)
+Response: 429 Too Many Requests   # 업로드 횟수 한도(하루 20회) 초과, Retry-After 헤더(초) 포함
 ```
 
 ## 내 문서 목록
@@ -96,6 +97,8 @@ data: 답변을 생성하는 중 오류가 발생했습니다. 잠시 후 다시
 
 Response: 400 Bad Request    # 빈 질문 또는 2000자 초과
 Response: 404 Not Found      # 대화가 없거나 다른 사용자의 대화
+Response: 429 Too Many Requests  # 질문 횟수 한도(1분 10회 · 하루 100회) 초과, Retry-After 헤더(초) 포함
+# {"message": "질문 횟수 한도(1분 10회, 하루 100회)를 넘었습니다. 6초 후 다시 시도해주세요."}
 # 오류 본문은 Accept 헤더에 따라 SSE 형식(data:{"message":"..."})으로 전달됨
 ```
 
