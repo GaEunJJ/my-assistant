@@ -2,6 +2,7 @@ package com.myassistant.document;
 
 import com.myassistant.document.dto.DocumentResponse;
 import com.myassistant.document.dto.UploadResponse;
+import com.myassistant.ratelimit.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -34,6 +35,7 @@ public class DocumentController {
 
   private final DocumentService documentService;
   private final DocumentUploadValidator uploadValidator;
+  private final RateLimiter rateLimiter;
 
   /**
    * POST /api/documents/upload
@@ -45,6 +47,7 @@ public class DocumentController {
    * @return 202 Accepted 응답과 생성된 문서 정보
    * @throws IllegalArgumentException 파일이 비어있거나 지원하지 않는 형식인 경우 (400)
    * @throws FileTooLargeException    파일이 최대 허용 크기를 넘는 경우 (413)
+   * @throws com.myassistant.ratelimit.RateLimitExceededException 사용자별 업로드 횟수 한도를 넘은 경우 (429)
    */
   @PostMapping("/upload")
   public Mono<ResponseEntity<UploadResponse>> upload(
@@ -56,6 +59,8 @@ public class DocumentController {
 
     // 본문을 읽기 전에 확장자부터 검사 (지원하지 않는 파일은 바로 400)
     uploadValidator.validateFilename(filename);
+    // 형식이 맞는 업로드만 센다. 본문(최대 50MB)을 메모리에 읽기 전에 막아 반복 업로드로 인한 메모리 사용도 줄인다
+    rateLimiter.checkUpload(userId);
 
     // FilePart의 콘텐츠는 요청 처리가 끝나면 더 이상 읽을 수 없으므로,
     // 백그라운드 인덱싱에 넘기기 전에 바이트 배열로 전부 읽어둔다

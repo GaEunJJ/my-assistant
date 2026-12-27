@@ -1,5 +1,6 @@
 package com.myassistant.chat;
 
+import com.myassistant.ratelimit.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
@@ -21,6 +22,7 @@ import reactor.core.publisher.Flux;
 public class ChatController {
 
   private final ChatService chatService;
+  private final RateLimiter rateLimiter;
 
   // 질문 최대 길이 (GET 쿼리 파라미터 길이 제한과 프롬프트 비용을 고려)
   private static final int MAX_MESSAGE_LENGTH = 2000;
@@ -37,6 +39,7 @@ public class ChatController {
    * @return SSE 이벤트 스트림
    * @throws IllegalArgumentException 질문이 비어있거나 너무 긴 경우 (400)
    * @throws com.myassistant.conversation.ConversationNotFoundException 대화가 없거나 다른 사용자의 대화인 경우 (404)
+   * @throws com.myassistant.ratelimit.RateLimitExceededException 사용자별 질문 횟수 한도를 넘은 경우 (429)
    */
   @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
   public Flux<ServerSentEvent<String>> stream(
@@ -50,6 +53,8 @@ public class ChatController {
     if (message.length() > MAX_MESSAGE_LENGTH) {
       throw new IllegalArgumentException("질문은 " + MAX_MESSAGE_LENGTH + "자 이하로 입력해주세요.");
     }
+    // 잘못된 요청(400)은 횟수에서 빼고, OpenAI를 호출하게 될 질문만 센다
+    rateLimiter.checkChat(userDetails.getUsername());
     return chatService.streamAnswer(message.strip(), conversationId, userDetails.getUsername());
   }
 }

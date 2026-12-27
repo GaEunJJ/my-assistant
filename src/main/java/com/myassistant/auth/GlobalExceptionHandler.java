@@ -7,7 +7,9 @@ import com.myassistant.document.DocumentUploadValidator;
 import com.myassistant.document.FileTooLargeException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.myassistant.ratelimit.RateLimitExceededException;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -99,6 +101,19 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataBufferLimitException.class)
   public Mono<ResponseEntity<Map<String, String>>> handleDataBufferLimit(DataBufferLimitException e) {
     return handleFileTooLarge(new FileTooLargeException(uploadValidator.maxFileSizeLabel()));
+  }
+
+  /**
+   * 사용자별 요청 횟수 한도를 넘었을 때 429와 재시도 가능 시간(Retry-After 헤더, 초)을 반환한다.
+   *
+   * @param e 요청 횟수 초과 예외
+   * @return 429 Too Many Requests 응답
+   */
+  @ExceptionHandler(RateLimitExceededException.class)
+  public Mono<ResponseEntity<Map<String, String>>> handleRateLimitExceeded(RateLimitExceededException e) {
+    return Mono.just(ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
+        .body(Map.of("message", e.getMessage())));
   }
 
   // 위에서 처리하지 못한 모든 예외에 대한 최종 안전망 — 내부 오류 상세는 로그로만 남기고 클라이언트에는 노출하지 않음
