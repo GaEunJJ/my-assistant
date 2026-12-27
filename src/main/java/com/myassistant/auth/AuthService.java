@@ -3,6 +3,7 @@ package com.myassistant.auth;
 import com.myassistant.auth.dto.AuthResponse;
 import com.myassistant.auth.dto.LoginRequest;
 import com.myassistant.auth.dto.RegisterRequest;
+import com.myassistant.oauth2.OAuth2LoginCodeStore;
 import com.myassistant.security.JwtProvider;
 import com.myassistant.user.User;
 import com.myassistant.user.UserRepository;
@@ -18,6 +19,20 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtProvider jwtProvider;
+  private final OAuth2LoginCodeStore loginCodeStore;
+
+  /**
+   * 소셜 로그인 1회용 코드를 확인하고 JWT를 발급한다. 코드는 확인과 동시에 사용 처리되어 다시 쓸 수 없다.
+   *
+   * @param code 로그인 성공 리다이렉트로 받은 1회용 코드
+   * @return 발급된 JWT를 담은 AuthResponse
+   * @throws IllegalArgumentException 코드가 없거나, 이미 사용했거나, 만료된 경우 (400)
+   */
+  public Mono<AuthResponse> exchangeOAuth2Code(String code) {
+    return Mono.justOrEmpty(loginCodeStore.consume(code))
+        .switchIfEmpty(Mono.error(new IllegalArgumentException("소셜 로그인 정보가 만료되었습니다. 다시 로그인해주세요.")))
+        .map(username -> new AuthResponse(jwtProvider.generateToken(username)));
+  }
 
   /**
    * 신규 사용자를 등록하고 JWT를 발급하여 반환한다.

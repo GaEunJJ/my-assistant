@@ -113,8 +113,9 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   oauth2:
-    # 소셜 로그인 성공 후 JWT를 전달할 프론트엔드 콜백 URL
+    # 소셜 로그인 성공 후 1회용 코드(?code=)를 전달할 프론트엔드 콜백 URL (프런트가 코드를 JWT로 교환)
     redirect-uri: ${OAUTH2_REDIRECT_URI:http://localhost:3000/auth/callback}
+    login-code-ttl: 30s   # 1회용 로그인 코드 유효 시간 (리다이렉트 직후 바로 교환하므로 짧게)
 
 # 서버 포트
 server:
